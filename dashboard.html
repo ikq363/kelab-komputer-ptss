@@ -8,6 +8,9 @@
   <!-- Google Fonts & Font Awesome Icons -->
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- SheetJS (Pustaka untuk eksport ke Excel .xlsx) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 
   <style>
     * {
@@ -229,6 +232,12 @@
       gap: 10px;
     }
 
+    .action-buttons-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .status-pill {
       background: rgba(239, 68, 68, 0.15);
       border: 1px solid rgba(239, 68, 68, 0.3);
@@ -278,11 +287,8 @@
       font-weight: 700;
     }
 
-    /* Style Butang Print */
-    .btn-print {
-      background: rgba(56, 189, 248, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      color: #38bdf8;
+    /* Style Butang Print & Excel */
+    .btn-print, .btn-excel {
       padding: 8px 16px;
       border-radius: 10px;
       font-size: 13px;
@@ -294,8 +300,26 @@
       transition: all 0.3s ease;
     }
 
+    .btn-print {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
+    }
+
     .btn-print:hover {
       background: rgba(56, 189, 248, 0.3);
+      color: #ffffff;
+      transform: translateY(-2px);
+    }
+
+    .btn-excel {
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      color: #4ade80;
+    }
+
+    .btn-excel:hover {
+      background: rgba(34, 197, 94, 0.3);
       color: #ffffff;
       transform: translateY(-2px);
     }
@@ -385,7 +409,7 @@
       body::before, body::after,
       .profile-card,
       .dashboard-content,
-      .btn-print,
+      .action-buttons-group,
       .status-pill,
       .total-votes-count {
         display: none !important;
@@ -502,11 +526,18 @@
           <span>Carta Organisasi Semasa</span>
         </div>
         
-        <!-- Butang Cetak Tambahan -->
-        <button class="btn-print" id="printBtn">
-          <i class="fa-solid fa-print"></i>
-          <span>Cetak Senarai Jawatankuasa</span>
-        </button>
+        <!-- Kumpulan Butang Cetak & Excel -->
+        <div class="action-buttons-group">
+          <button class="btn-print" id="printBtn">
+            <i class="fa-solid fa-print"></i>
+            <span>Cetak Senarai Jawatankuasa</span>
+          </button>
+
+          <button class="btn-excel" id="excelBtn">
+            <i class="fa-solid fa-file-excel"></i>
+            <span>Muat Turun Excel</span>
+          </button>
+        </div>
 
         <div class="status-pill" id="officialStatusPill">
           <div class="live-dot"></div>
@@ -608,6 +639,9 @@
       { name: "ONG SIM LOK", matrixNo: "18DIT26F1127" }
     ];
 
+    // Menyimpan senarai pemenang semasa (Nama & No. Matriks sahaja)
+    let currentElectedList = [];
+
     const userSession = localStorage.getItem("userSession");
 
     if (!userSession) {
@@ -702,6 +736,7 @@
 
     function renderAllPositions(positions, tallyData) {
       const assignedMatrixSet = new Set();
+      const updatedElectedList = [];
 
       positions.forEach(pos => {
         const container = document.getElementById(pos.containerId);
@@ -734,6 +769,13 @@
           let html = "";
           topWinners.forEach(winner => {
             assignedMatrixSet.add(winner.matrixNo);
+            
+            // Simpan nama dan nombor matriks sahaja untuk eksport Excel
+            updatedElectedList.push({
+              "Nama": winner.name,
+              "No. Matriks": winner.matrixNo
+            });
+
             html += `
               <div class="winner-item">
                 <span class="winner-name">${winner.name}</span>
@@ -746,7 +788,34 @@
           container.innerHTML = `<div style="font-size:12px; color:#64748b; padding:4px 0;">Tiada undian direkodkan</div>`;
         }
       });
+
+      currentElectedList = updatedElectedList;
     }
+
+    // Fungsi Muat Turun Excel (Hanya Nama & No. Matriks)
+    document.getElementById("excelBtn").addEventListener("click", () => {
+      // Jika ada pemenang dalam carta organisasi, guna senarai pemenang.
+      // Jika belum ada sebarang undian, guna senarai penuh 30 pelajar.
+      const dataToExport = currentElectedList.length > 0
+        ? currentElectedList
+        : studentsList.map(s => ({
+            "Nama": s.name,
+            "No. Matriks": s.matrixNo
+          }));
+
+      const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+
+      // Tetapkan lebar lajur supaya kemas apabila dibuka dalam Excel
+      worksheet["!cols"] = [
+        { wch: 48 }, // Lebar lajur Nama
+        { wch: 18 }  // Lebar lajur No. Matriks
+      ];
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Senarai Pelajar");
+
+      XLSX.writeFile(workbook, "Senarai_Nama_Matriks_PTSS.xlsx");
+    });
 
     // Fungsi Cetak
     document.getElementById("printBtn").addEventListener("click", () => {
